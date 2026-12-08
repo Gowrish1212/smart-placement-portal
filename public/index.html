@@ -1,0 +1,139 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Placement Management Portal</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+  <div class="grid-overlay"></div>
+
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="logo">
+        <div class="logo-icon">⚡</div>
+        <div class="logo-text">
+          <span class="logo-brand">SmartPlacement</span>
+          <span class="logo-tag">PORTAL</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="auth-wrapper">
+      <div class="auth-hero">
+        <div class="pill-chip">🚀 Next-Gen Campus Placements</div>
+        <h1 class="hero-title">Elevate Your Career Trajectory.</h1>
+        <p class="hero-desc">Direct campus integration connecting eligible students with tier-1 engineering and tech drives.</p>
+        
+        <div class="hero-stats">
+          <div class="mini-stat">
+            <span class="stat-number">8.2+</span>
+            <span class="stat-text">Top CTC (LPA)</span>
+          </div>
+          <div class="mini-stat-sep"></div>
+          <div class="mini-stat">
+            <span class="stat-number">100%</span>
+            <span class="stat-text">Automated Pipeline</span>
+          </div>
+          <div class="mini-stat-sep"></div>
+          <div class="mini-stat">
+            <span class="stat-number">Instant</span>
+            <span class="stat-text">Application Status</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card auth-card glass-panel">
+        <div class="auth-toggle">
+          <a href="/" class="tab-btn active" style="text-align:center; text-decoration:none;">Sign In</a>
+          <a href="/register.html" class="tab-btn" style="text-align:center; text-decoration:none;">Register Student</a>
+        </div>
+
+        <form id="main-login-form">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <div class="input-wrap">
+              <input type="email" id="login-email" required placeholder="name@placement.edu" autocomplete="off" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <div class="input-wrap">
+              <input type="password" id="login-password" required placeholder="••••••••" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gradient full-width">Sign In</button>
+          <div class="preset-hints">
+            <div class="hint-row"><span class="role-pill admin">Admin</span> <code>admin@placement.edu</code> | <code>Admin@123</code></div>
+            <div class="hint-row"><span class="role-pill student">Student</span> <code>gowrish@placement.edu</code> | <code>Admin@123</code></div>
+          </div>
+        </form>
+        <div id="auth-alert" class="alert hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function parseJwt(token) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        return JSON.parse(jsonPayload);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    document.getElementById('main-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById('auth-alert');
+      alertEl.classList.add('hidden');
+
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
+
+        const token = data.token;
+        const decodedUser = data.user || parseJwt(token);
+
+        if (!decodedUser || !token) {
+          throw new Error('Authentication token is missing or malformed.');
+        }
+
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(decodedUser));
+
+        if (decodedUser.role === 'admin') {
+          window.location.href = '/admin-dashboard.html';
+        } else {
+          window.location.href = '/student-portal.html';
+        }
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.className = 'alert alert-error';
+        alertEl.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

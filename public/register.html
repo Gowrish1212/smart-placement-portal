@@ -1,0 +1,121 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register Student - Placement Portal</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+  <div class="grid-overlay"></div>
+
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="logo">
+        <div class="logo-icon">⚡</div>
+        <div class="logo-text">
+          <span class="logo-brand">SmartPlacement</span>
+          <span class="logo-tag">PORTAL</span>
+        </div>
+      </div>
+      <a href="/" class="btn btn-outline" style="text-decoration: none;">Back to Sign In</a>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="auth-wrapper" style="grid-template-columns: 1fr; max-width: 520px; margin: 3rem auto;">
+      <div class="card auth-card glass-panel">
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; color: #fff;">Student Registration</h2>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">Create your verified candidate profile for campus drives.</p>
+
+        <form id="standalone-register-form">
+          <div class="form-group">
+            <label for="reg-name">Full Name</label>
+            <div class="input-wrap">
+              <input type="text" id="reg-name" required placeholder="Gowrish Shenoy" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reg-email">College Email</label>
+            <div class="input-wrap">
+              <input type="email" id="reg-email" required placeholder="student@placement.edu" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Password</label>
+            <div class="input-wrap">
+              <input type="password" id="reg-password" required placeholder="Create password" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1;">
+              <label for="reg-cgpa">CGPA</label>
+              <div class="input-wrap">
+                <input type="number" step="0.01" min="0" max="10" id="reg-cgpa" required placeholder="8.50" />
+              </div>
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label for="reg-dept">Department</label>
+              <div class="input-wrap">
+                <select id="reg-dept">
+                  <option value="BCA - Cloud Computing">BCA - Cloud Computing</option>
+                  <option value="Computer Science">Computer Science</option>
+                  <option value="Information Science">Information Science</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gradient full-width">Create Placement Profile</button>
+          <div style="text-align: center; margin-top: 1.25rem;">
+            <a href="/" style="color: #818cf8; font-size: 0.85rem; text-decoration: none;">Already registered? Sign In here</a>
+          </div>
+        </form>
+        <div id="auth-alert" class="alert hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById('standalone-register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById('auth-alert');
+      alertEl.classList.add('hidden');
+
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value.trim();
+      const cgpa = parseFloat(document.getElementById('reg-cgpa').value);
+      const department = document.getElementById('reg-dept').value;
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            role: 'student',
+            extraData: { cgpa, department },
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Registration failed');
+
+        alert('Registration successful! Redirecting to sign in...');
+        window.location.href = '/';
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.className = 'alert alert-error';
+        alertEl.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
