@@ -15,9 +15,19 @@ exports.register = async (req, res) => {
   }
 
   try {
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
+    const existing = await db.query('SELECT id FROM users WHERE email = $1', [email.trim().toLowerCase()]);
     if (existing.rows.length > 0) {
       return res.status(400).json({ error: 'Email already registered.' });
+    }
+
+    if (role === 'student' && extraData?.rollNumber) {
+      const existingRoll = await db.query(
+        'SELECT id FROM students WHERE LOWER(roll_number) = LOWER($1)',
+        [extraData.rollNumber.trim()]
+      );
+      if (existingRoll.rows.length > 0) {
+        return res.status(400).json({ error: 'Roll number / USN already registered.' });
+      }
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -25,30 +35,34 @@ exports.register = async (req, res) => {
 
     const userResult = await db.query(
       'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role',
-      [name, email, passwordHash, role]
+      [name.trim(), email.trim().toLowerCase(), passwordHash, role]
     );
 
     const newUser = userResult.rows[0];
 
-    // Seed profile row based on role
     if (role === 'student') {
       const { rollNumber, department, cgpa } = extraData || {};
       await db.query(
         'INSERT INTO students (user_id, roll_number, department, cgpa) VALUES ($1, $2, $3, $4)',
-        [newUser.id, rollNumber || null, department || 'General', cgpa || 0.0]
+        [
+          newUser.id,
+          rollNumber ? rollNumber.trim().toUpperCase() : null,
+          department || 'BCA - Cloud Computing',
+          parseFloat(cgpa) || 0.0
+        ]
       );
     } else if (role === 'recruiter') {
       const { companyName, industry, website } = extraData || {};
       await db.query(
         'INSERT INTO companies (user_id, company_name, industry, website) VALUES ($1, $2, $3, $4)',
-        [newUser.id, companyName || name, industry || 'Technology', website || null]
+        [newUser.id, companyName || name.trim(), industry || 'Technology', website || null]
       );
     }
 
-    res.status(201).json({ message: 'User registered successfully', user: newUser });
+    res.status(201).json({ success: true, message: 'User registered successfully', user: newUser });
   } catch (error) {
     console.error('Registration Error:', error.message);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(500).json({ error: error.message || 'Internal server error' });
   }
 };
 
@@ -61,7 +75,7 @@ exports.login = async (req, res) => {
   }
 
   try {
-    const result = await db.query('SELECT * FROM users WHERE email = $1', [email]);
+    const result = await db.query('SELECT * FROM users WHERE email = $1', [email.trim().toLowerCase()]);
     if (result.rows.length === 0) {
       return res.status(401).json({ error: 'Invalid credentials.' });
     }
@@ -79,6 +93,7 @@ exports.login = async (req, res) => {
     );
 
     res.status(200).json({
+      success: true,
       message: 'Login successful',
       token,
       user: { id: user.id, name: user.name, email: user.email, role: user.role },

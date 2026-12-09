@@ -13,7 +13,19 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .resume-vault-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 1.15rem 1.5rem;
+      border-radius: var(--radius);
       margin-bottom: 2rem;
+      border: 1px solid rgba(99, 102, 241, 0.28);
     }
 
     .jobs-grid {
@@ -113,7 +125,6 @@
   <div class="glow-orb orb-3"></div>
   <div class="grid-overlay"></div>
 
-  <!-- Header -->
   <header class="navbar">
     <div class="nav-container">
       <div class="logo">
@@ -127,7 +138,7 @@
         <div class="user-profile-badge">
           <span style="width: 8px; height: 8px; border-radius: 50%; background: #4ade80;"></span>
           <span id="student-name-header" style="font-size: 0.82rem; font-weight: 600;">Candidate</span>
-          <span style="font-size: 0.75rem; color: var(--text-muted); border-left: 1px solid rgba(255,255,255,0.1); padding-left: 0.5rem;" id="student-dept-header">BCA</span>
+          <span style="font-size: 0.75rem; color: var(--text-muted); border-left: 1px solid rgba(255,255,255,0.1); padding-left: 0.5rem;" id="student-dept-header">Student</span>
         </div>
         <button id="logout-btn" class="btn btn-outline" onclick="logout()">Logout</button>
       </nav>
@@ -135,7 +146,6 @@
   </header>
 
   <main class="main-container" style="max-width: 1300px; padding: 2rem 1.5rem;">
-    <!-- Welcome Header -->
     <div class="view-header">
       <div>
         <h2>Campus Placement Drives</h2>
@@ -160,7 +170,27 @@
       </div>
       <div class="stat-card glass-panel highlight-border">
         <span class="stat-label">Verified CGPA</span>
-        <span class="stat-val highlight" id="my-cgpa-val">8.50</span>
+        <span class="stat-val highlight" id="my-cgpa-val">--</span>
+      </div>
+    </div>
+
+    <!-- Cloud Resume Vault (AWS S3 Pre-Signed Upload) -->
+    <div class="resume-vault-bar glass-panel">
+      <div>
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <strong style="font-size: 0.95rem; color: #fff;">Verified Resume (Amazon S3 Cloud Vault)</strong>
+          <span id="resume-status-pill" class="badge badge-applied" style="font-size: 0.68rem;">Not Uploaded</span>
+        </div>
+        <p id="resume-file-label" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+          Upload your latest PDF resume (max 5 MB) for recruiter verification.
+        </p>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <input type="file" id="resume-file-input" accept="application/pdf" style="display:none;" onchange="handleResumeUpload(event)" />
+        <a id="view-resume-btn" href="#" target="_blank" class="btn btn-outline" style="display:none; font-size:0.8rem; padding: 0.5rem 0.95rem; text-decoration:none;">View PDF</a>
+        <button type="button" id="upload-resume-btn" class="btn btn-gradient" style="font-size: 0.8rem; padding: 0.55rem 1.1rem;" onclick="document.getElementById('resume-file-input').click()">
+          Upload PDF Resume
+        </button>
       </div>
     </div>
 
@@ -181,7 +211,7 @@
           <h3 style="font-size: 1.1rem; color: #fff;">My Application Pipeline</h3>
           <p style="font-size: 0.78rem; color: var(--text-muted);">Real-time status updates from campus placement coordinators.</p>
         </div>
-        <button class="btn btn-outline" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;" onclick="refreshStudentData()">🔄 Refresh Status</button>
+        <button class="btn btn-outline" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;" onclick="refreshStudentData()">Refresh Status</button>
       </div>
 
       <div class="table-responsive">
@@ -229,7 +259,6 @@
       if (user) localStorage.setItem('user', JSON.stringify(user));
     }
 
-    // Guard: only students allowed
     if (!token || !user || user.role !== 'student') {
       window.location.replace('/');
     } else {
@@ -239,7 +268,7 @@
       }
     }
 
-    let myApplicationsMap = new Map(); // jobId -> application record
+    let myApplicationsMap = new Map();
 
     async function loadMyApplications() {
       const tbody = document.getElementById('my-applications-tbody');
@@ -248,6 +277,21 @@
           headers: { Authorization: `Bearer ${token}` }
         });
         const result = await res.json();
+
+        // Populate dynamic student profile fields (CGPA, Department, Resume URL)
+        if (result.studentProfile) {
+          const sp = result.studentProfile;
+          if (sp.cgpa !== undefined && sp.cgpa !== null) {
+            document.getElementById('my-cgpa-val').textContent = Number(sp.cgpa).toFixed(2);
+          }
+          if (sp.department) {
+            document.getElementById('student-dept-header').textContent = sp.department;
+          }
+          if (sp.resume_url) {
+            updateResumeUI(sp.resume_url);
+          }
+        }
+
         const apps = result.data || result || [];
 
         myApplicationsMap.clear();
@@ -282,7 +326,7 @@
             <tr>
               <td><strong>${app.company_name}</strong></td>
               <td>${app.job_title || app.title}</td>
-              <td>${app.ctc_lpa ? app.ctc_lpa + ' LPA' : '₹8.00 LPA'}</td>
+              <td>${app.ctc_lpa ? app.ctc_lpa + ' LPA' : '8.00 LPA'}</td>
               <td>${appliedDate}</td>
               <td><span class="badge badge-${app.status}">${app.status.toUpperCase()}</span></td>
             </tr>
@@ -294,7 +338,7 @@
         
         const statusEl = document.getElementById('my-placement-status');
         if (isPlaced) {
-          statusEl.textContent = `Placed 🎉 (${placedCompany})`;
+          statusEl.textContent = `Placed (${placedCompany})`;
           statusEl.style.color = '#4ade80';
         } else {
           statusEl.textContent = inReviewCount > 0 ? 'Under Review' : 'Active Applicant';
@@ -304,6 +348,88 @@
       } catch (err) {
         console.error('Error fetching student applications:', err);
         tbody.innerHTML = '<tr><td colspan="5" class="text-center">Failed to load application history.</td></tr>';
+      }
+    }
+
+    function updateResumeUI(resumeUrl) {
+      const pill = document.getElementById('resume-status-pill');
+      const label = document.getElementById('resume-file-label');
+      const viewBtn = document.getElementById('view-resume-btn');
+      const uploadBtn = document.getElementById('upload-resume-btn');
+
+      pill.textContent = 'Verified on S3';
+      pill.className = 'badge badge-placed';
+      label.textContent = 'Resume synced to cloud storage and attached to active applications.';
+      viewBtn.href = resumeUrl;
+      viewBtn.style.display = 'inline-block';
+      uploadBtn.textContent = 'Replace PDF';
+    }
+
+    async function handleResumeUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (file.type !== 'application/pdf') {
+        alert('Only PDF files are accepted for resumes.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        alert('File size must be under 5 MB.');
+        return;
+      }
+
+      const uploadBtn = document.getElementById('upload-resume-btn');
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = 'Generating S3 URL...';
+
+      try {
+        // 1. Request S3 Pre-Signed PUT URL from backend
+        const presignRes = await fetch('/api/student/resume-upload-url', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ fileName: file.name, fileType: file.type })
+        });
+
+        const presignData = await presignRes.json();
+        if (!presignRes.ok) {
+          throw new Error(presignData.error || 'S3 upload endpoint not configured yet.');
+        }
+
+        // 2. Upload PDF directly to S3 bucket (or local fallback endpoint)
+        uploadBtn.textContent = 'Uploading to S3...';
+        const uploadRes = await fetch(presignData.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type },
+          body: file
+        });
+
+        if (!uploadRes.ok) {
+          throw new Error('Failed to upload file to storage.');
+        }
+
+        // 3. Confirm upload in PostgreSQL students.resume_url
+        const saveRes = await fetch('/api/student/resume-confirm', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ fileKey: presignData.fileKey, publicUrl: presignData.publicUrl })
+        });
+
+        const saveData = await saveRes.json();
+        if (!saveRes.ok) throw new Error(saveData.error || 'Failed to save resume URL.');
+
+        updateResumeUI(saveData.resumeUrl || presignData.publicUrl);
+        alert('Resume uploaded and verified successfully!');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        uploadBtn.disabled = false;
+        event.target.value = '';
       }
     }
 
@@ -328,15 +454,17 @@
           if (appliedRecord) {
             const statusUpper = appliedRecord.status.toUpperCase();
             if (appliedRecord.status === 'placed') {
-              actionMarkup = `<div class="btn-disabled-state">Offer Accepted • Placed 🎉</div>`;
+              actionMarkup = `<div class="btn-disabled-state">Offer Accepted - Placed</div>`;
             } else if (appliedRecord.status === 'rejected') {
               actionMarkup = `<div class="btn-disabled-state">Application Closed (${statusUpper})</div>`;
             } else {
-              actionMarkup = `<div class="btn-disabled-state">Already Applied • ${statusUpper} ⏳</div>`;
+              actionMarkup = `<div class="btn-disabled-state">Already Applied - ${statusUpper}</div>`;
             }
           } else {
             actionMarkup = `<button onclick="applyJob(${job.id})" class="btn btn-gradient full-width">Apply Now</button>`;
           }
+
+          const minCgpa = job.eligibility_cgpa ?? job.min_cgpa ?? '7.00';
 
           return `
             <div class="job-card glass-panel">
@@ -349,8 +477,8 @@
                 <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.45;">${job.description || 'Core engineering and technical consulting role.'}</p>
                 
                 <div class="criteria-pills">
-                  <span class="criteria-pill">💰 ${job.ctc_lpa} LPA</span>
-                  <span class="criteria-pill">🎯 Min CGPA: ${job.min_cgpa || '7.00'}</span>
+                  <span class="criteria-pill">${job.ctc_lpa} LPA</span>
+                  <span class="criteria-pill">Min CGPA: ${Number(minCgpa).toFixed(2)}</span>
                 </div>
               </div>
 
@@ -400,7 +528,6 @@
       window.location.replace('/');
     }
 
-    // Initial sequence
     refreshStudentData();
   </script>
 </body>
