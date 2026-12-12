@@ -269,6 +269,7 @@
     }
 
     let myApplicationsMap = new Map();
+    let hasUploadedResume = false;
 
     async function loadMyApplications() {
       const tbody = document.getElementById('my-applications-tbody');
@@ -352,6 +353,7 @@
     }
 
     function updateResumeUI(resumeUrl) {
+      hasUploadedResume = true;
       const pill = document.getElementById('resume-status-pill');
       const label = document.getElementById('resume-file-label');
       const viewBtn = document.getElementById('view-resume-btn');
@@ -398,16 +400,22 @@
           throw new Error(presignData.error || 'S3 upload endpoint not configured yet.');
         }
 
-        // 2. Upload PDF directly to S3 bucket (or local fallback endpoint)
+        // 2. Upload PDF directly to S3 bucket (without signed Content-Type mismatch)
         uploadBtn.textContent = 'Uploading to S3...';
-        const uploadRes = await fetch(presignData.uploadUrl, {
+        const uploadOptions = {
           method: 'PUT',
-          headers: { 'Content-Type': file.type },
           body: file
-        });
+        };
+        if (presignData.storage !== 's3') {
+          uploadOptions.headers = { 'Content-Type': file.type };
+        }
+
+        const uploadRes = await fetch(presignData.uploadUrl, uploadOptions);
 
         if (!uploadRes.ok) {
-          throw new Error('Failed to upload file to storage.');
+          const errXml = await uploadRes.text();
+          console.error('S3 PUT Rejected:', uploadRes.status, errXml);
+          throw new Error(`Storage rejected upload (${uploadRes.status}). Check console for S3 details.`);
         }
 
         // 3. Confirm upload in PostgreSQL students.resume_url
@@ -427,6 +435,7 @@
         alert('Resume uploaded and verified successfully!');
       } catch (err) {
         alert(err.message);
+        uploadBtn.textContent = hasUploadedResume ? 'Replace PDF' : 'Upload PDF Resume';
       } finally {
         uploadBtn.disabled = false;
         event.target.value = '';

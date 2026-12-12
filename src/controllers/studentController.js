@@ -8,7 +8,13 @@ const db = require('../config/db');
 const AWS_REGION = process.env.AWS_REGION || 'ap-south-1';
 const S3_BUCKET = process.env.S3_BUCKET_NAME || '';
 
-const s3Client = S3_BUCKET ? new S3Client({ region: AWS_REGION }) : null;
+const s3Client = S3_BUCKET
+  ? new S3Client({
+      region: AWS_REGION,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    })
+  : null;
 
 // Helper: Resolve stored S3 key or local path into a viewable URL
 async function resolveResumeViewUrl(storedValue) {
@@ -161,7 +167,6 @@ exports.getResumeUploadUrl = async (req, res) => {
       const command = new PutObjectCommand({
         Bucket: S3_BUCKET,
         Key: fileKey,
-        ContentType: 'application/pdf',
       });
 
       const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
